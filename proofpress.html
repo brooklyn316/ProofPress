@@ -1,0 +1,2257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ProofPress - Interactive Manuscript Proofreader</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+:root {
+  --navy: #0d1b2a;
+  --navy-light: #1b263b;
+  --navy-lighter: #415a77;
+  --slate: #778da9;
+  --cream: #fef8f0;
+  --cream-dark: #f4ede3;
+  --cream-darker: #e8dfd3;
+  --burgundy: #8b2635;
+  --burgundy-light: #b33b4e;
+  --burgundy-pale: #fef0f2;
+  --emerald: #2d5f4a;
+  --emerald-pale: #e8f5f0;
+  --gold: #d4a745;
+  --gold-pale: #fef9ea;
+  
+  --error-spelling: #dc2626;
+  --error-grammar: #ea580c;
+  --error-punctuation: #d97706;
+  --error-style: #2563eb;
+  --error-repetition: #9333ea;
+  --error-consistency: #059669;
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: 'Source Sans 3', sans-serif;
+  background: linear-gradient(160deg, #f4ede3 0%, #fef8f0 40%, #f8f2e8 100%);
+  color: var(--navy);
+  min-height: 100vh;
+  line-height: 1.6;
+}
+
+body::before {
+  content: '';
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: 
+    radial-gradient(circle at 20% 30%, rgba(139, 38, 53, 0.03) 0%, transparent 50%),
+    radial-gradient(circle at 80% 70%, rgba(45, 95, 74, 0.03) 0%, transparent 50%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Header */
+header {
+  background: linear-gradient(135deg, var(--navy) 0%, var(--navy-light) 100%);
+  color: var(--cream);
+  padding: 2rem 2.5rem;
+  border-bottom: 5px solid var(--burgundy);
+  box-shadow: 0 8px 24px rgba(13, 27, 42, 0.2);
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
+
+.header-grid {
+  max-width: 1600px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 2rem;
+}
+
+.logo {
+  font-family: 'Libre Baskerville', serif;
+  font-size: 1.8rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.logo-icon {
+  font-size: 2.2rem;
+  filter: drop-shadow(0 2px 4px rgba(0,0,0,0.3));
+}
+
+.tagline {
+  font-size: 0.85rem;
+  color: var(--slate);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+
+.stats-bar {
+  display: flex;
+  gap: 2.5rem;
+  justify-content: flex-end;
+}
+
+.stat-box {
+  text-align: right;
+}
+
+.stat-number {
+  font-family: 'Libre Baskerville', serif;
+  font-size: 2rem;
+  font-weight: 700;
+  color: var(--cream);
+  line-height: 1;
+  display: block;
+}
+
+.stat-label {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--slate);
+  margin-top: 0.3rem;
+}
+
+/* Main Container */
+.workspace {
+  max-width: 1600px;
+  margin: 2.5rem auto;
+  padding: 0 2.5rem 2.5rem;
+  display: grid;
+  grid-template-columns: 1fr 420px;
+  gap: 2.5rem;
+  position: relative;
+  z-index: 1;
+}
+
+/* Card Styling */
+.panel {
+  background: white;
+  border-radius: 16px;
+  box-shadow: 
+    0 4px 16px rgba(13, 27, 42, 0.08),
+    0 12px 48px rgba(13, 27, 42, 0.04);
+  overflow: hidden;
+  border: 1px solid var(--cream-darker);
+}
+
+.panel-header {
+  background: linear-gradient(135deg, var(--cream-darker) 0%, var(--cream-dark) 100%);
+  padding: 1.25rem 1.75rem;
+  border-bottom: 3px solid var(--cream-darker);
+}
+
+.panel-title {
+  font-family: 'Libre Baskerville', serif;
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--navy);
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.panel-body {
+  padding: 2rem;
+}
+
+/* Upload Zone */
+.dropzone {
+  border: 3px dashed var(--cream-darker);
+  border-radius: 12px;
+  padding: 3.5rem 2.5rem;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  background: linear-gradient(135deg, var(--cream) 0%, white 100%);
+  position: relative;
+  overflow: hidden;
+}
+
+.dropzone::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at center, var(--burgundy-pale) 0%, transparent 70%);
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.dropzone:hover::after,
+.dropzone.active::after {
+  opacity: 1;
+}
+
+.dropzone:hover,
+.dropzone.active {
+  border-color: var(--burgundy);
+  transform: translateY(-4px);
+  box-shadow: 0 12px 32px rgba(139, 38, 53, 0.15);
+}
+
+.drop-icon {
+  font-size: 4rem;
+  margin-bottom: 1.5rem;
+  display: block;
+  opacity: 0.4;
+  position: relative;
+  z-index: 1;
+}
+
+.drop-title {
+  font-size: 1.15rem;
+  font-weight: 600;
+  color: var(--navy);
+  margin-bottom: 0.5rem;
+  position: relative;
+  z-index: 1;
+}
+
+.drop-hint {
+  font-size: 0.9rem;
+  color: var(--navy-lighter);
+  position: relative;
+  z-index: 1;
+}
+
+.file-status {
+  display: none;
+  background: var(--emerald-pale);
+  border-left: 5px solid var(--emerald);
+  border-radius: 8px;
+  padding: 1.25rem;
+  margin-top: 1.5rem;
+}
+
+.file-status.visible {
+  display: flex;
+  animation: slideIn 0.4s ease-out;
+}
+
+@keyframes slideIn {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.file-status-icon {
+  font-size: 2.5rem;
+  margin-right: 1rem;
+}
+
+.file-status-info h4 {
+  font-size: 1rem;
+  margin-bottom: 0.25rem;
+  color: var(--navy);
+}
+
+.file-status-info p {
+  font-size: 0.85rem;
+  color: var(--navy-lighter);
+}
+
+/* Editor */
+.editor-wrapper {
+  background: white;
+  border: 2px solid var(--cream-darker);
+  border-radius: 12px;
+  margin-top: 2rem;
+  overflow: hidden;
+}
+
+.editor-area {
+  padding: 2rem;
+  min-height: 450px;
+  font-family: 'Libre Baskerville', serif;
+  font-size: 17px;
+  line-height: 1.9;
+  color: var(--navy);
+  outline: none;
+  overflow-y: auto;
+  max-height: 600px;
+  position: relative;
+}
+
+.editor-area:empty::before {
+  content: 'Start typing or paste your manuscript here...';
+  color: var(--slate);
+  font-style: italic;
+}
+
+/* Error Highlighting */
+.error-highlight {
+  position: relative;
+  border-bottom: 2px solid;
+  border-radius: 3px;
+  padding: 1px 2px;
+  margin: 0 1px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.error-highlight:hover {
+  box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+}
+
+.error-spelling {
+  border-bottom-color: var(--error-spelling);
+  background-color: rgba(220, 38, 38, 0.10);
+}
+.error-spelling:hover {
+  background-color: rgba(220, 38, 38, 0.20);
+}
+
+.error-grammar {
+  border-bottom-color: var(--error-grammar);
+  background-color: rgba(234, 88, 12, 0.10);
+}
+.error-grammar:hover {
+  background-color: rgba(234, 88, 12, 0.20);
+}
+
+.error-punctuation {
+  border-bottom-color: var(--error-punctuation);
+  background-color: rgba(217, 119, 6, 0.10);
+}
+.error-punctuation:hover {
+  background-color: rgba(217, 119, 6, 0.20);
+}
+
+.error-style {
+  border-bottom-color: var(--error-style);
+  background-color: rgba(37, 99, 235, 0.10);
+}
+.error-style:hover {
+  background-color: rgba(37, 99, 235, 0.20);
+}
+
+.error-repetition {
+  border-bottom-color: var(--error-repetition);
+  background-color: rgba(147, 51, 234, 0.10);
+}
+.error-repetition:hover {
+  background-color: rgba(147, 51, 234, 0.20);
+}
+
+.error-consistency {
+  border-bottom-color: var(--error-consistency);
+  background-color: rgba(5, 150, 105, 0.10);
+}
+.error-consistency:hover {
+  background-color: rgba(5, 150, 105, 0.20);
+}
+
+/* Synonym picker */
+.synonym-label {
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--navy-lighter);
+  margin-bottom: 0.4rem;
+}
+
+.synonym-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-bottom: 0.5rem;
+}
+
+.synonym-btn {
+  padding: 0.35rem 0.7rem;
+  background: var(--emerald-pale);
+  color: var(--emerald);
+  border: 1.5px solid var(--emerald);
+  border-radius: 20px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  font-family: 'Libre Baskerville', serif;
+}
+
+.synonym-btn:hover {
+  background: var(--emerald);
+  color: white;
+  transform: translateY(-1px);
+  box-shadow: 0 3px 8px rgba(45, 95, 74, 0.25);
+}
+
+/* Tooltip */
+.tooltip {
+  position: absolute;
+  background: white;
+  border: 2px solid var(--navy);
+  border-radius: 12px;
+  padding: 1rem 1.25rem;
+  box-shadow: 0 8px 24px rgba(13, 27, 42, 0.2);
+  z-index: 1000;
+  min-width: 280px;
+  max-width: 400px;
+  display: none;
+}
+
+.tooltip.visible {
+  display: block;
+  animation: tooltipFadeIn 0.2s ease-out;
+}
+
+@keyframes tooltipFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(-5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.tooltip-header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 2px solid var(--cream-darker);
+}
+
+.tooltip-icon {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.tooltip-category {
+  font-weight: 700;
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--navy);
+}
+
+.tooltip-issue {
+  font-size: 0.9rem;
+  color: var(--navy-lighter);
+  margin-bottom: 0.75rem;
+  line-height: 1.5;
+}
+
+.tooltip-suggestion {
+  background: var(--emerald-pale);
+  padding: 0.75rem;
+  border-radius: 6px;
+  margin-bottom: 0.75rem;
+  font-size: 0.9rem;
+  color: var(--emerald);
+  font-weight: 600;
+}
+
+.tooltip-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.tooltip-btn {
+  flex: 1;
+  padding: 0.6rem;
+  border: none;
+  border-radius: 6px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.btn-fix {
+  background: var(--emerald);
+  color: white;
+}
+
+.btn-fix:hover {
+  background: #246b4e;
+  transform: translateY(-1px);
+}
+
+.btn-ignore {
+  background: var(--cream-dark);
+  color: var(--navy);
+}
+
+.btn-ignore:hover {
+  background: var(--cream-darker);
+}
+
+/* Controls */
+.form-group {
+  margin-bottom: 1.5rem;
+}
+
+.form-label {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--navy-lighter);
+  margin-bottom: 0.6rem;
+}
+
+.form-input,
+.form-select {
+  width: 100%;
+  padding: 0.9rem 1.1rem;
+  border: 2px solid var(--cream-darker);
+  border-radius: 10px;
+  font-family: 'Source Sans 3', sans-serif;
+  font-size: 1rem;
+  background: var(--cream);
+  color: var(--navy);
+  transition: all 0.2s ease;
+}
+
+.form-input:focus,
+.form-select:focus {
+  outline: none;
+  border-color: var(--burgundy);
+  background: white;
+  box-shadow: 0 0 0 4px var(--burgundy-pale);
+}
+
+/* Checkboxes */
+.checks-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+  margin-top: 1rem;
+}
+
+.check-item {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.75rem 0.9rem;
+  background: var(--cream);
+  border: 2px solid var(--cream-darker);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  position: relative;
+}
+
+.check-item:hover {
+  background: white;
+  border-color: var(--burgundy);
+  transform: translateX(3px);
+}
+
+.check-item input {
+  width: 18px;
+  height: 18px;
+  cursor: pointer;
+  accent-color: var(--burgundy);
+}
+
+.check-item label {
+  cursor: pointer;
+  flex: 1;
+  font-size: 0.9rem;
+  color: var(--navy);
+  line-height: 1.3;
+}
+
+.check-color {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  position: absolute;
+  right: 0.75rem;
+}
+
+/* Buttons */
+.action-btn {
+  width: 100%;
+  padding: 1.2rem;
+  border: none;
+  border-radius: 10px;
+  font-family: 'Source Sans 3', sans-serif;
+  font-size: 1.05rem;
+  font-weight: 700;
+  cursor: pointer;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  position: relative;
+  overflow: hidden;
+}
+
+.action-btn::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, rgba(255,255,255,0.2) 0%, transparent 100%);
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.action-btn:hover::before {
+  opacity: 1;
+}
+
+.btn-primary {
+  background: linear-gradient(135deg, var(--burgundy) 0%, var(--burgundy-light) 100%);
+  color: white;
+  box-shadow: 0 6px 20px rgba(139, 38, 53, 0.3);
+}
+
+.btn-primary:hover:not(:disabled) {
+  transform: translateY(-3px);
+  box-shadow: 0 10px 30px rgba(139, 38, 53, 0.4);
+}
+
+.btn-primary:disabled {
+  background: var(--slate);
+  cursor: not-allowed;
+  opacity: 0.6;
+  transform: none;
+}
+
+.btn-secondary {
+  background: var(--cream-dark);
+  color: var(--navy);
+  margin-top: 0.75rem;
+  box-shadow: 0 2px 8px rgba(13, 27, 42, 0.1);
+}
+
+.btn-secondary:hover {
+  background: var(--cream-darker);
+  transform: translateY(-2px);
+}
+
+/* Summary Panel */
+.summary-panel {
+  display: none;
+  background: var(--emerald-pale);
+  border-left: 5px solid var(--emerald);
+  border-radius: 8px;
+  padding: 1.25rem;
+  margin-bottom: 1.5rem;
+}
+
+.summary-panel.visible {
+  display: block;
+  animation: slideIn 0.4s ease-out;
+}
+
+.summary-title {
+  font-weight: 700;
+  margin-bottom: 1rem;
+  font-size: 1rem;
+}
+
+.summary-items {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.summary-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.5rem 0.75rem;
+  background: white;
+  border-radius: 6px;
+}
+
+.summary-name {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.9rem;
+}
+
+.summary-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.summary-count {
+  font-weight: 700;
+  font-size: 1.1rem;
+  color: var(--navy);
+}
+
+.fix-all-btn {
+  margin-top: 1rem;
+  padding: 0.9rem;
+  width: 100%;
+  background: var(--emerald);
+  color: white;
+  border: none;
+  border-radius: 8px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-size: 0.9rem;
+}
+
+.fix-all-btn:hover {
+  background: #246b4e;
+  transform: translateY(-2px);
+}
+
+/* Export Grid */
+.export-options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+  margin-top: 1.25rem;
+}
+
+.export-btn {
+  padding: 0.9rem;
+  border: 2px solid var(--cream-darker);
+  background: white;
+  border-radius: 8px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.export-btn:hover {
+  border-color: var(--navy-lighter);
+  background: var(--cream);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(13, 27, 42, 0.1);
+}
+
+/* Loading */
+.loading-state {
+  display: none;
+  padding: 3rem;
+  text-align: center;
+}
+
+.loading-state.active {
+  display: block;
+}
+
+.spinner {
+  width: 50px;
+  height: 50px;
+  border: 4px solid var(--cream-darker);
+  border-top-color: var(--burgundy);
+  border-radius: 50%;
+  animation: rotate 1s linear infinite;
+  margin: 0 auto 1.5rem;
+}
+
+@keyframes rotate {
+  to { transform: rotate(360deg); }
+}
+
+.loading-text {
+  font-size: 1.1rem;
+  color: var(--navy-lighter);
+  font-style: italic;
+}
+
+/* Responsive */
+@media (max-width: 1200px) {
+  .workspace {
+    grid-template-columns: 1fr;
+  }
+  
+  .stats-bar {
+    display: none;
+  }
+  
+  .header-grid {
+    grid-template-columns: auto 1fr;
+  }
+}
+
+@media (max-width: 768px) {
+  .checks-grid,
+  .export-options {
+    grid-template-columns: 1fr;
+  }
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-grid">
+    <div class="logo">
+      <span class="logo-icon">📖</span>
+      <span>ProofPress</span>
+    </div>
+    <div class="tagline">Interactive Manuscript Proofreader</div>
+    <div class="stats-bar">
+      <div class="stat-box">
+        <span class="stat-number" id="total-words">0</span>
+        <span class="stat-label">Words</span>
+      </div>
+      <div class="stat-box">
+        <span class="stat-number" id="total-pages">0</span>
+        <span class="stat-label">Pages</span>
+      </div>
+      <div class="stat-box">
+        <span class="stat-number" id="total-chars">0</span>
+        <span class="stat-label">Characters</span>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="workspace">
+  <!-- Main Editor -->
+  <div>
+    <div class="panel">
+      <div class="panel-header">
+        <h2 class="panel-title">📝 Your Manuscript</h2>
+      </div>
+      <div class="panel-body">
+        <div class="dropzone" id="dropzone">
+          <span class="drop-icon">📚</span>
+          <div class="drop-title">Drop your manuscript here</div>
+          <div class="drop-hint">or click to browse • EPUB, RTF, TXT, PDF, DOCX supported</div>
+          <input type="file" id="file-input" accept=".epub,.rtf,.rtfd,.txt,.pdf,.docx,.doc,.odt" hidden>
+        </div>
+
+        <div class="file-status" id="file-status">
+          <div class="file-status-icon">✓</div>
+          <div class="file-status-info">
+            <h4 id="filename">—</h4>
+            <p id="filemeta">—</p>
+          </div>
+        </div>
+
+        <div class="summary-panel" id="summary-panel">
+          <div class="summary-title">✨ Issues Found</div>
+          <div class="summary-items" id="summary-items"></div>
+          <button class="fix-all-btn" id="fix-all-btn">Accept All Suggestions</button>
+        </div>
+
+        <div class="editor-wrapper">
+          <div class="editor-area" id="editor" contenteditable="true"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sidebar -->
+  <div>
+    <div class="panel">
+      <div class="panel-header">
+        <h2 class="panel-title">⚙️ Settings</h2>
+      </div>
+      <div class="panel-body">
+        <div class="form-group">
+          <label class="form-label">Document Title</label>
+          <input type="text" class="form-input" id="title" placeholder="Enter title">
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Author Name</label>
+          <input type="text" class="form-input" id="author" placeholder="Enter author">
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Language</label>
+          <select class="form-select" id="language">
+            <option value="us">English (US)</option>
+            <option value="uk">English (UK)</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Style</label>
+          <select class="form-select" id="style">
+            <option value="fiction">Fiction/Creative</option>
+            <option value="academic">Academic</option>
+            <option value="business">Business</option>
+            <option value="casual">Casual</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Check For</label>
+          <div class="checks-grid">
+            <div class="check-item">
+              <input type="checkbox" id="chk-spelling" checked>
+              <label for="chk-spelling">Spelling</label>
+              <div class="check-color" style="background: var(--error-spelling)"></div>
+            </div>
+            <div class="check-item">
+              <input type="checkbox" id="chk-grammar" checked>
+              <label for="chk-grammar">Grammar</label>
+              <div class="check-color" style="background: var(--error-grammar)"></div>
+            </div>
+            <div class="check-item">
+              <input type="checkbox" id="chk-punctuation" checked>
+              <label for="chk-punctuation">Punctuation</label>
+              <div class="check-color" style="background: var(--error-punctuation)"></div>
+            </div>
+            <div class="check-item">
+              <input type="checkbox" id="chk-style" checked>
+              <label for="chk-style">Style</label>
+              <div class="check-color" style="background: var(--error-style)"></div>
+            </div>
+            <div class="check-item">
+              <input type="checkbox" id="chk-repetition" checked>
+              <label for="chk-repetition">Repetition</label>
+              <div class="check-color" style="background: var(--error-repetition)"></div>
+            </div>
+            <div class="check-item">
+              <input type="checkbox" id="chk-consistency" checked>
+              <label for="chk-consistency">Consistency</label>
+              <div class="check-color" style="background: var(--error-consistency)"></div>
+            </div>
+          </div>
+        </div>
+
+        <button class="action-btn btn-primary" id="proofread-btn">
+          Run Proofreading
+        </button>
+
+        <button class="action-btn btn-secondary" id="fix-text-btn">
+          Fix Text Issues
+        </button>
+
+        <button class="action-btn btn-secondary" id="clear-btn">
+          Clear Document
+        </button>
+      </div>
+    </div>
+
+    <div class="panel" style="margin-top: 1.5rem;">
+      <div class="panel-header">
+        <h2 class="panel-title">💾 Export</h2>
+      </div>
+      <div class="panel-body">
+        <div class="export-options">
+          <button class="export-btn" onclick="exportDocument('txt')">
+            <span>📄</span> .TXT
+          </button>
+          <button class="export-btn" onclick="exportDocument('rtf')">
+            <span>📝</span> .RTF
+          </button>
+          <button class="export-btn" onclick="exportDocument('epub')">
+            <span>📚</span> .EPUB
+          </button>
+          <button class="export-btn" onclick="exportDocument('docx')">
+            <span>📘</span> Info
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Tooltip (hidden by default) -->
+<div class="tooltip" id="tooltip"></div>
+
+<script>
+// Initialize PDF.js
+pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+// State
+let manuscriptText = '';
+let allIssues = [];
+let originalText = '';
+
+// Color mapping
+const categoryColors = {
+  spelling: 'var(--error-spelling)',
+  grammar: 'var(--error-grammar)',
+  punctuation: 'var(--error-punctuation)',
+  style: 'var(--error-style)',
+  repetition: 'var(--error-repetition)',
+  consistency: 'var(--error-consistency)'
+};
+
+// File Upload Handling
+const dropzone = document.getElementById('dropzone');
+const fileInput = document.getElementById('file-input');
+const editor = document.getElementById('editor');
+
+// Intercept ALL drag-and-drop in the CAPTURE phase (true) so we run before
+// the browser's native handling — this prevents navigation, downloads, and
+// contenteditable drop-insertion on every element including the editor.
+['dragenter', 'dragover'].forEach(evt => {
+  document.addEventListener(evt, (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    dropzone.classList.add('active');
+  }, true);
+});
+
+document.addEventListener('dragleave', (e) => {
+  // Only clear the cue when the drag fully leaves the browser window
+  if (!e.relatedTarget) {
+    dropzone.classList.remove('active');
+  }
+}, true);
+
+document.addEventListener('drop', (e) => {
+  e.preventDefault();
+  e.stopPropagation();
+  dropzone.classList.remove('active');
+  // Load the file no matter where on the page it was dropped
+  if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+    loadFile(e.dataTransfer.files[0]);
+  }
+}, true);
+
+// Belt-and-suspenders: also block drops directly on the editor element
+editor.addEventListener('dragover',  (e) => { e.preventDefault(); e.stopPropagation(); }, true);
+editor.addEventListener('drop',      (e) => { e.preventDefault(); e.stopPropagation(); }, true);
+
+dropzone.addEventListener('click', () => fileInput.click());
+
+fileInput.addEventListener('change', (e) => {
+  if (e.target.files && e.target.files.length > 0) {
+    loadFile(e.target.files[0]);
+  }
+});
+
+async function loadFile(file) {
+  const name = file.name;
+  const size = (file.size / 1024).toFixed(1);
+  const ext = name.split('.').pop().toLowerCase();
+  
+  document.getElementById('filename').textContent = name;
+  document.getElementById('filemeta').textContent = `${size} KB • ${ext.toUpperCase()}`;
+  document.getElementById('file-status').classList.add('visible');
+  
+  try {
+    let text = '';
+    
+    if (ext === 'txt') {
+      text = await file.text();
+    } else if (ext === 'rtf' || ext === 'rtfd') {
+      text = await parseRTF(file);
+    } else if (ext === 'epub') {
+      text = await parseEPUB(file);
+    } else if (ext === 'pdf') {
+      text = await parsePDF(file);
+    } else if (ext === 'docx' || ext === 'doc') {
+      text = await parseDOCX(file);
+    } else {
+      text = await file.text();
+    }
+    
+    // AUTOMATIC CLEANUP: Fix all common text issues
+    text = cleanupText(text);
+    
+    editor.textContent = text;
+    manuscriptText = text;
+    originalText = text;
+    updateStats();
+  } catch (err) {
+    alert('Error loading file: ' + err.message);
+  }
+}
+
+// Comprehensive text cleanup function
+function cleanupText(text) {
+  // Strip HTML tags (RTF and some other formats embed HTML markup)
+  // Replace block-level tags with newlines to preserve paragraph structure
+  text = text.replace(/<(p|div|h[1-6]|br|li|tr)[^>]*>/gi, '\n');
+  text = text.replace(/<\/(p|div|h[1-6]|li|tr)>/gi, '\n');
+  // Remove all remaining HTML tags
+  text = text.replace(/<[^>]+>/g, '');
+  // Decode common HTML entities
+  text = text.replace(/&nbsp;|&#160;/g, ' ');
+  text = text.replace(/&amp;/g, '&');
+  text = text.replace(/&lt;/g, '<');
+  text = text.replace(/&gt;/g, '>');
+  text = text.replace(/&quot;/g, '"');
+  text = text.replace(/&#39;|&apos;/g, "'");
+  text = text.replace(/&mdash;/g, '\u2014');
+  text = text.replace(/&ndash;/g, '\u2013');
+  text = text.replace(/&ldquo;/g, '\u201C');
+  text = text.replace(/&rdquo;/g, '\u201D');
+  text = text.replace(/&lsquo;/g, '\u2018');
+  text = text.replace(/&rsquo;/g, '\u2019');
+  text = text.replace(/&hellip;/g, '\u2026');
+
+  // Normalize all curly/smart apostrophes to straight apostrophe FIRST
+  // so the pattern fixes below work regardless of encoding source
+  text = text.replace(/[\u2018\u2019\u02BC\u02B9\u0060\u00B4]/g, "'");
+
+  // Fix tripled contractions: couldn't't't -> couldn't
+  text = text.replace(/n't't't/g, "n't");
+  text = text.replace(/'t't't/g, "'t");
+
+  // Fix tripled possessives: Grace's's's -> Grace's
+  text = text.replace(/'s's's/g, "'s");
+  
+  // Fix other tripled contractions
+  text = text.replace(/'re're're/g, "'re");
+  text = text.replace(/'ve've've/g, "'ve");
+  text = text.replace(/'ll'll'll/g, "'ll");
+  text = text.replace(/'d'd'd/g, "'d");
+  text = text.replace(/'m'm'm/g, "'m");
+  
+  // Fix doubled versions too
+  text = text.replace(/n't't/g, "n't");
+  text = text.replace(/'t't/g, "'t");
+  text = text.replace(/'s's/g, "'s");
+  text = text.replace(/'re're/g, "'re");
+  text = text.replace(/'ve've/g, "'ve");
+  text = text.replace(/'ll'll/g, "'ll");
+  text = text.replace(/'d'd/g, "'d");
+  text = text.replace(/'m'm/g, "'m");
+  
+  // Fix multiple apostrophes in a row
+  text = text.replace(/'{2,}/g, "'");
+  text = text.replace(/"{2,}/g, '"');
+  
+  // Fix spacing issues
+  text = text.replace(/\s{2,}/g, ' ');  // Multiple spaces to single
+  text = text.replace(/\n{4,}/g, '\n\n');  // Max double newline
+  
+  // Remove any leading/trailing whitespace per line
+  text = text.split('\n').map(line => line.trim()).join('\n');
+  
+  return text.trim();
+}
+
+// File Parsers
+async function parseRTF(file) {
+  const raw = await file.text();
+  
+  // New approach: Find actual text content by looking for paragraphs
+  // RTF puts real content after control words
+  
+  // Step 1: Split by \par (paragraph marker)
+  const parts = raw.split(/\\par\b/);
+  
+  const cleanParts = [];
+  
+  for (let part of parts) {
+    // Remove all RTF control sequences
+    let cleaned = part;
+
+    // Step 1: Decode RTF hex escapes FIRST (\'XX → actual character)
+    // These are Windows-1252 encoded characters common in Word/Pages RTF exports
+    cleaned = cleaned.replace(/\\'([0-9a-fA-F]{2})/g, (match, hex) => {
+      const code = parseInt(hex, 16);
+      const win1252 = {
+        0x91: '\u2018', // ' left single quote
+        0x92: '\u2019', // ' right single quote / apostrophe
+        0x93: '\u201C', // " left double quote
+        0x94: '\u201D', // " right double quote
+        0x96: '\u2013', // – en dash
+        0x97: '\u2014', // — em dash
+        0x85: '\u2026', // … ellipsis
+        0xA0: ' ',      // non-breaking space
+      };
+      return win1252[code] !== undefined ? win1252[code] : String.fromCharCode(code);
+    });
+
+    // Remove control words like \b0 \i0 \f0 etc
+    cleaned = cleaned.replace(/\\[a-z]+\d*/gi, '');
+
+    // Remove backslash-number sequences
+    cleaned = cleaned.replace(/\\\d+/g, '');
+
+    // Remove all backslashes
+    cleaned = cleaned.replace(/\\/g, '');
+    
+    // Remove braces, asterisks, semicolons
+    cleaned = cleaned.replace(/[{}*;]/g, '');
+    
+    // Clean up multiple spaces
+    cleaned = cleaned.replace(/\s+/g, ' ').trim();
+    
+    // Skip if empty or too short
+    if (cleaned.length < 3) continue;
+    
+    // Skip if it's just junk words
+    const lower = cleaned.toLowerCase();
+    if (lower.match(/^(helveticaneue|times|roman|bold|italic|deftab|tightenfactor|rtf|ansi|cocoartf|fonttbl|colortbl|red|green|blue|fnil|fcharset|froman|fswiss)\d*\s*$/)) {
+      continue;
+    }
+    
+    // Skip lines that are ONLY junk words separated by spaces
+    const words = lower.split(/\s+/);
+    const junkWords = ['helveticaneue', 'times', 'roman', 'bold', 'italic', 'deftab', 'tightenfactor'];
+    const allJunk = words.every(w => junkWords.includes(w.replace(/\d+/g, '')));
+    if (allJunk) continue;
+    
+    // This looks like real content
+    cleanParts.push(cleaned);
+  }
+  
+  // Join with double newlines to preserve paragraphs
+  let result = cleanParts.join('\n\n').trim();
+  
+  // FINAL CLEANUP: Fix tripled apostrophes and possessives
+  // couldn't't't -> couldn't
+  // Grace's's's -> Grace's
+  result = result.replace(/'t't't/g, "'t");  // Fix tripled 't
+  result = result.replace(/'s's's/g, "'s");  // Fix tripled 's
+  result = result.replace(/'re're're/g, "'re");
+  result = result.replace(/'ve've've/g, "'ve");
+  result = result.replace(/'ll'll'll/g, "'ll");
+  result = result.replace(/'d'd'd/g, "'d");
+  result = result.replace(/'m'm'm/g, "'m");
+  
+  // More general cleanup for any tripled apostrophes
+  result = result.replace(/('([a-z]+))\1{2}/gi, '$1');  // Matches repeated patterns
+  
+  // Fix multiple apostrophes
+  result = result.replace(/'{2,}/g, "'");
+  
+  // Remove any leading junk lines that slipped through
+  const lines = result.split('\n');
+  const finalLines = [];
+  let startCapturing = false;
+  
+  for (const line of lines) {
+    const trimmed = line.trim();
+    
+    // Start capturing when we hit a line that looks like real content
+    // (has multiple words and is not just font names)
+    if (!startCapturing) {
+      const words = trimmed.toLowerCase().split(/\s+/);
+      const hasRealContent = words.length > 2 && 
+        !words.every(w => ['helveticaneue', 'times', 'roman', 'bold', 'italic'].includes(w.replace(/\d+/g, '')));
+      
+      if (hasRealContent) {
+        startCapturing = true;
+      }
+    }
+    
+    if (startCapturing) {
+      finalLines.push(line);
+    }
+  }
+  
+  return finalLines.join('\n').trim();
+}
+
+async function parseEPUB(file) {
+  const zip = await JSZip.loadAsync(file);
+  let content = '';
+  
+  for (const [path, entry] of Object.entries(zip.files)) {
+    if (path.endsWith('.xhtml') || path.endsWith('.html')) {
+      const html = await entry.async('text');
+      const temp = document.createElement('div');
+      temp.innerHTML = html;
+      
+      // Remove script and style tags
+      temp.querySelectorAll('script, style').forEach(el => el.remove());
+      
+      // Process text nodes properly to preserve spacing
+      const processNode = (node) => {
+        let text = '';
+        
+        for (const child of node.childNodes) {
+          if (child.nodeType === Node.TEXT_NODE) {
+            const content = child.textContent.trim();
+            if (content) {
+              text += content + ' ';
+            }
+          } else if (child.nodeType === Node.ELEMENT_NODE) {
+            const tagName = child.tagName.toLowerCase();
+            
+            // Block elements should create paragraph breaks
+            if (['p', 'div', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'li', 'br'].includes(tagName)) {
+              const childText = processNode(child).trim();
+              if (childText) {
+                text += childText + '\n\n';
+              }
+            } else {
+              // Inline elements continue in the same paragraph
+              text += processNode(child);
+            }
+          }
+        }
+        
+        return text;
+      };
+      
+      const extractedText = processNode(temp);
+      if (extractedText.trim()) {
+        content += extractedText;
+      }
+    }
+  }
+  
+  // Clean up excessive newlines but keep paragraph breaks (double newlines)
+  content = content.replace(/\n{3,}/g, '\n\n');
+  
+  // Ensure space between sentences that got joined
+  content = content.replace(/([.!?])([A-Z])/g, '$1 $2');
+  
+  return content.trim();
+}
+
+async function parsePDF(file) {
+  const buffer = await file.arrayBuffer();
+  const pdf = await pdfjsLib.getDocument({ data: buffer }).promise;
+  let text = '';
+  
+  for (let i = 1; i <= pdf.numPages; i++) {
+    const page = await pdf.getPage(i);
+    const content = await page.getTextContent();
+    const pageText = content.items.map(item => item.str).join(' ');
+    text += pageText + '\n\n';
+  }
+  
+  return text.trim();
+}
+
+async function parseDOCX(file) {
+  const buffer = await file.arrayBuffer();
+  const result = await mammoth.extractRawText({ arrayBuffer: buffer });
+  return result.value;
+}
+
+// Stats Counter
+editor.addEventListener('input', () => {
+  if (!editor.querySelector('.error-highlight')) {
+    updateStats();
+  }
+});
+
+function updateStats() {
+  const text = editor.textContent.trim();
+  manuscriptText = text;
+  
+  const words = text ? text.split(/\s+/).filter(w => w.length > 0).length : 0;
+  const chars = text.length;
+  const pages = Math.ceil(words / 250);
+  
+  document.getElementById('total-words').textContent = words.toLocaleString();
+  document.getElementById('total-chars').textContent = chars.toLocaleString();
+  document.getElementById('total-pages').textContent = pages;
+}
+
+// Proofreading Engine
+document.getElementById('proofread-btn').addEventListener('click', runProofreading);
+
+async function runProofreading() {
+  const text = editor.textContent.trim();
+  
+  if (!text) {
+    alert('Please add text to proofread.');
+    return;
+  }
+  
+  if (text.length < 10) {
+    alert('Text is too short to proofread. Please add more content.');
+    return;
+  }
+  
+  const checks = {
+    spelling: document.getElementById('chk-spelling').checked,
+    grammar: document.getElementById('chk-grammar').checked,
+    punctuation: document.getElementById('chk-punctuation').checked,
+    style: document.getElementById('chk-style').checked,
+    repetition: document.getElementById('chk-repetition').checked,
+    consistency: document.getElementById('chk-consistency').checked
+  };
+  
+  if (!Object.values(checks).some(v => v)) {
+    alert('Please select at least one check.');
+    return;
+  }
+  
+  try {
+    originalText = text;
+    allIssues = analyzeText(text, checks);
+    highlightIssues(text, allIssues);
+    displaySummary(allIssues);
+  } catch (err) {
+    console.error('Proofreading error:', err);
+    alert('Error during proofreading: ' + err.message);
+  }
+}
+
+// Synonym dictionary for repetition suggestions
+const synonymMap = {
+  // Speech / dialogue
+  said:['replied','answered','remarked','stated','added','noted','murmured','whispered'],
+  asked:['questioned','inquired','wondered','queried','demanded','pressed'],
+  called:['shouted','cried','exclaimed','yelled','announced','declared'],
+  replied:['answered','responded','countered','returned','shot back'],
+  // Movement
+  walked:['strode','ambled','strolled','marched','trudged','sauntered','paced'],
+  walked:['strode','ambled','strolled','marched','trudged','sauntered'],
+  ran:['sprinted','dashed','bolted','raced','rushed','darted','fled'],
+  came:['arrived','appeared','approached','entered','emerged','stepped'],
+  went:['headed','moved','traveled','departed','proceeded','set off'],
+  turned:['spun','pivoted','swiveled','wheeled','rotated','shifted'],
+  stood:['remained','positioned','planted','settled','lingered','paused'],
+  moved:['shifted','stirred','advanced','drifted','glided','slipped'],
+  stopped:['paused','halted','froze','hesitated','stilled','pulled up'],
+  returned:['came back','headed back','retreated','retraced','went back'],
+  followed:['trailed','pursued','shadowed','tracked','accompanied','kept pace'],
+  reached:['extended','stretched','grasped','grabbed','leaned'],
+  pulled:['tugged','yanked','dragged','drew','hauled','wrenched'],
+  pushed:['shoved','pressed','thrust','nudged','forced','drove'],
+  // Facial / body
+  smiled:['grinned','beamed','smirked','laughed softly'],
+  nodded:['agreed','acknowledged','affirmed','inclined her head','dipped her chin'],
+  looked:['gazed','glanced','stared','peered','studied','observed','watched'],
+  watched:['observed','studied','followed','tracked','kept an eye on'],
+  // Perception / cognition
+  felt:['experienced','sensed','noticed','registered','detected'],
+  knew:['understood','realized','recognized','sensed','grasped','could tell'],
+  thought:['considered','wondered','reflected','pondered','mused','believed'],
+  heard:['listened','caught','detected','noticed','picked up'],
+  saw:['noticed','spotted','glimpsed','caught sight of','observed'],
+  found:['discovered','located','encountered','came across','spotted'],
+  wanted:['desired','craved','needed','longed for','sought','wished'],
+  seemed:['appeared','looked','felt like','gave the impression'],
+  // Common adverbs
+  suddenly:['abruptly','unexpectedly','all at once','without warning','in an instant'],
+  quickly:['swiftly','rapidly','hastily','briskly','in a flash'],
+  slowly:['gradually','steadily','cautiously','deliberately','bit by bit'],
+  quietly:['silently','softly','gently','without a sound','in a hushed voice'],
+  carefully:['cautiously','deliberately','attentively','gingerly','with care'],
+  finally:['at last','eventually','ultimately','at length','in the end'],
+  always:['constantly','invariably','perpetually','continually','without fail'],
+  still:['yet','even now','nonetheless','motionless','unmoving'],
+  again:['once more','anew','afresh','another time','a second time'],
+  almost:['nearly','barely','just about','scarcely','all but'],
+  // Common adjectives
+  small:['tiny','slight','compact','narrow','modest','slender'],
+  large:['vast','enormous','massive','substantial','considerable','great'],
+  big:['large','enormous','substantial','sizable','considerable'],
+  little:['small','tiny','slight','modest','brief'],
+  dark:['shadowy','dim','gloomy','murky','dusky','obscure'],
+  light:['bright','pale','faint','soft','gentle','luminous'],
+  old:['ancient','aged','weathered','worn','time-worn'],
+  young:['youthful','fresh','new','early','budding'],
+  beautiful:['stunning','gorgeous','lovely','striking','radiant'],
+  strange:['peculiar','odd','unusual','curious','uncanny','eerie'],
+  bright:['vivid','radiant','luminous','gleaming','brilliant'],
+  strong:['powerful','sturdy','robust','forceful','intense'],
+  hard:['difficult','tough','challenging','demanding','formidable'],
+  long:['extended','lengthy','prolonged','drawn-out','enduring'],
+  // Common nouns
+  eyes:['gaze','stare','glance','look','sight'],
+  voice:['tone','words','speech','sound','murmur'],
+  face:['expression','features','visage','countenance'],
+  hands:['fingers','palms','grip'],
+  room:['chamber','space','interior','area','quarters'],
+  house:['home','dwelling','residence','building'],
+  moment:['instant','second','heartbeat','breath','pause'],
+  place:['spot','location','site','position','area'],
+  thing:['object','matter','affair','element'],
+  time:['moment','period','hour','stretch','spell'],
+  way:['manner','method','approach','path','means'],
+  heart:['chest','pulse','core','soul'],
+  mind:['thoughts','consciousness','awareness','imagination'],
+  life:['existence','days','living','journey'],
+  world:['realm','landscape','domain','universe'],
+  // Thematic / fiction-common words
+  island:['landmass','haven','refuge','outcropping','atoll'],
+  freedom:['liberty','independence','autonomy','liberation','release'],
+  community:['society','village','collective','settlement','group'],
+  choice:['decision','option','alternative','path','determination'],
+  choosing:['deciding','selecting','opting','settling on','picking'],
+  began:['started','commenced','initiated','launched','opened'],
+  started:['began','commenced','set out','initiated'],
+  opened:['parted','swung open','revealed','spread','unfolded'],
+  closed:['shut','sealed','secured','ended','drew to'],
+  // Misc
+  people:['individuals','souls','figures','folk','inhabitants'],
+  friend:['companion','ally','confidant','associate'],
+  man:['figure','person','individual','he'],
+  woman:['figure','person','individual','she'],
+};
+
+function analyzeText(text, checks) {
+  const issues = [];
+  const words = text.split(/\s+/);
+  
+  // Spelling Check
+  if (checks.spelling) {
+    const commonTypos = {
+      'teh': 'the',
+      'thier': 'their',
+      'recieve': 'receive',
+      'occured': 'occurred',
+      'seperate': 'separate',
+      'definately': 'definitely',
+      'untill': 'until',
+      'alot': 'a lot',
+      'wierd': 'weird',
+      'occassion': 'occasion',
+      'arguement': 'argument',
+      'basicly': 'basically',
+      'begining': 'beginning',
+      'beleive': 'believe',
+      'calender': 'calendar',
+      'concious': 'conscious',
+      'enviroment': 'environment',
+      'fourty': 'forty',
+      'goverment': 'government',
+      'grammer': 'grammar',
+      'greatful': 'grateful',
+      'happend': 'happened',
+      'harass': 'harass',
+      'indispensible': 'indispensable',
+      'liason': 'liaison',
+      'millenium': 'millennium',
+      'mispell': 'misspell',
+      'noticable': 'noticeable',
+      'occassionally': 'occasionally',
+      'occurance': 'occurrence',
+      'persue': 'pursue',
+      'playwrite': 'playwright',
+      'priviledge': 'privilege',
+      'publically': 'publicly',
+      'reccomend': 'recommend',
+      'refered': 'referred',
+      'relevent': 'relevant',
+      'rhyme': 'rhyme',
+      'rhythem': 'rhythm',
+      'sacreligious': 'sacrilegious',
+      'succesful': 'successful',
+      'supercede': 'supersede',
+      'tendancy': 'tendency',
+      'unfortunatly': 'unfortunately',
+      'wich': 'which'
+    };
+    
+    let currentIndex = 0;
+    words.forEach((word) => {
+      const clean = word.toLowerCase().replace(/[^a-z]/g, '');
+      const wordStart = text.indexOf(word, currentIndex);
+      
+      if (commonTypos[clean] && wordStart !== -1) {
+        issues.push({
+          category: 'spelling',
+          start: wordStart,
+          end: wordStart + word.length,
+          text: word,
+          suggestion: commonTypos[clean],
+          message: `"${word}" is misspelled`
+        });
+      }
+      currentIndex = wordStart + word.length;
+    });
+  }
+  
+  // Grammar Check
+  if (checks.grammar) {
+    // Subject-verb agreement: he/she/it + are/were
+    let match;
+    const subjectVerbRegex = /\b(he|she|it)\s+(are|were)\b/gi;
+    while ((match = subjectVerbRegex.exec(text)) !== null) {
+      const fixed = match[0].replace(/are/i, 'is').replace(/were/i, 'was');
+      issues.push({
+        category: 'grammar',
+        start: match.index,
+        end: match.index + match[0].length,
+        text: match[0],
+        suggestion: fixed,
+        message: 'Subject-verb agreement error'
+      });
+    }
+    
+    // Your vs You're
+    const yourRegex = /\byour\s+(going|coming|being|doing)\b/gi;
+    while ((match = yourRegex.exec(text)) !== null) {
+      const fixed = match[0].replace(/your/i, "you're");
+      issues.push({
+        category: 'grammar',
+        start: match.index,
+        end: match.index + match[0].length,
+        text: match[0],
+        suggestion: fixed,
+        message: 'Did you mean "you\'re" (you are)?'
+      });
+    }
+    
+    // Its vs It's
+    const itsRegex = /\bits\s+(a|an|the)\b/gi;
+    while ((match = itsRegex.exec(text)) !== null) {
+      const fixed = match[0].replace(/its/i, "it's");
+      issues.push({
+        category: 'grammar',
+        start: match.index,
+        end: match.index + match[0].length,
+        text: match[0],
+        suggestion: fixed,
+        message: 'Did you mean "it\'s" (it is)?'
+      });
+    }
+  }
+  
+  // Punctuation Check
+  if (checks.punctuation) {
+    // Multiple exclamation/question marks
+    let match;
+    const multiPunctRegex = /[!?]{2,}/g;
+    while ((match = multiPunctRegex.exec(text)) !== null) {
+      issues.push({
+        category: 'punctuation',
+        start: match.index,
+        end: match.index + match[0].length,
+        text: match[0],
+        suggestion: match[0][0],
+        message: 'Use single punctuation mark'
+      });
+    }
+    
+    // Space before punctuation
+    const spaceBeforeRegex = /\s+([,.!?;:])/g;
+    while ((match = spaceBeforeRegex.exec(text)) !== null) {
+      issues.push({
+        category: 'punctuation',
+        start: match.index,
+        end: match.index + match[0].length,
+        text: match[0],
+        suggestion: match[1],
+        message: 'Remove space before punctuation'
+      });
+    }
+    
+    // Missing space after punctuation
+    const spaceAfterRegex = /([,.!?;:])([a-zA-Z])/g;
+    while ((match = spaceAfterRegex.exec(text)) !== null) {
+      issues.push({
+        category: 'punctuation',
+        start: match.index,
+        end: match.index + match[0].length,
+        text: match[0],
+        suggestion: match[1] + ' ' + match[2],
+        message: 'Add space after punctuation'
+      });
+    }
+  }
+  
+  // Style Check
+  if (checks.style) {
+    // Weak modifiers
+    let match;
+    const weakModRegex = /\b(very|really|quite|rather|somewhat)\s+(\w+)/gi;
+    while ((match = weakModRegex.exec(text)) !== null) {
+      issues.push({
+        category: 'style',
+        start: match.index,
+        end: match.index + match[0].length,
+        text: match[0],
+        suggestion: match[2],
+        message: 'Weak modifier - consider stronger word'
+      });
+    }
+    
+    // Passive voice
+    const passiveRegex = /\b(was|were|been|being)\s+(\w+ed)\b/gi;
+    while ((match = passiveRegex.exec(text)) !== null) {
+      issues.push({
+        category: 'style',
+        start: match.index,
+        end: match.index + match[0].length,
+        text: match[0],
+        suggestion: match[0],
+        message: 'Consider active voice instead of passive'
+      });
+    }
+  }
+  
+  // Repetition Check
+  if (checks.repetition) {
+    const wordFreq = {};
+    const wordPositions = {};
+    
+    let currentIndex = 0;
+    words.forEach((word) => {
+      const clean = word.toLowerCase().replace(/[^a-z]/g, '');
+      if (clean.length > 5) {
+        wordFreq[clean] = (wordFreq[clean] || 0) + 1;
+        if (!wordPositions[clean]) wordPositions[clean] = [];
+        
+        const wordStart = text.indexOf(word, currentIndex);
+        if (wordStart !== -1) {
+          wordPositions[clean].push({ start: wordStart, end: wordStart + word.length, text: word });
+          currentIndex = wordStart + word.length;
+        }
+      }
+    });
+    
+    const commonWords = new Set(['about', 'after', 'before', 'could', 'would', 'should', 'their', 'there', 'these', 'those', 'which', 'where', 'while', 'through', 'between', 'without', 'because', 'something', 'nothing', 'everything', 'someone', 'anyone', 'everyone', 'another', 'however', 'therefore', 'although']);
+    
+    Object.entries(wordFreq).forEach(([word, count]) => {
+      if (count > 8 && !commonWords.has(word) && wordPositions[word]) {
+        const syns = synonymMap[word] || [];
+        wordPositions[word].forEach((pos, idx) => {
+          if (idx > 3) {
+            issues.push({
+              category: 'repetition',
+              start: pos.start,
+              end: pos.end,
+              text: pos.text,
+              suggestion: syns.length > 0 ? syns[0] : pos.text,
+              synonyms: syns,
+              message: `"${word}" used ${count} times`
+            });
+          }
+        });
+      }
+    });
+  }
+  
+  // Consistency Check
+  if (checks.consistency) {
+    // Only flag single quotes used as DIALOGUE DELIMITERS, not apostrophes.
+    // An apostrophe sits between word characters (wasn't, Grace's).
+    // A dialogue quote is NOT surrounded by word characters on both sides.
+    const dialogueSingleQuotes = [...text.matchAll(/(?<!\w)'|'(?!\w)/g)];
+    const doubleQuotes          = [...text.matchAll(/"/g)];
+
+    if (dialogueSingleQuotes.length > 5 && doubleQuotes.length > 5) {
+      dialogueSingleQuotes.slice(5).forEach(match => {
+        issues.push({
+          category: 'consistency',
+          start: match.index,
+          end: match.index + 1,
+          text: "'",
+          suggestion: '"',
+          message: 'Mixed quote styles — consider using double quotes consistently'
+        });
+      });
+    }
+  }
+  
+  // Sort by position
+  return issues.sort((a, b) => a.start - b.start);
+}
+
+function highlightIssues(text, issues) {
+  if (issues.length === 0) {
+    editor.textContent = text;
+    alert('✨ No issues found! Your manuscript looks great.');
+    return;
+  }
+  
+  let html = '';
+  let lastIndex = 0;
+  
+  issues.forEach((issue, idx) => {
+    // Add text before issue
+    html += escapeHtml(text.substring(lastIndex, issue.start));
+    
+    // Add highlighted issue
+    html += `<span class="error-highlight error-${issue.category}" data-issue-id="${idx}">${escapeHtml(issue.text)}</span>`;
+    
+    lastIndex = issue.end;
+  });
+  
+  // Add remaining text
+  html += escapeHtml(text.substring(lastIndex));
+  
+  editor.innerHTML = html;
+  
+  // Attach event listeners
+  document.querySelectorAll('.error-highlight').forEach(span => {
+    span.addEventListener('mouseenter', showTooltip);
+    span.addEventListener('mouseleave', hideTooltip);
+    span.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      // Keep tooltip visible on click
+      showTooltip.call(span, { currentTarget: span });
+    });
+    // Add right-click to ignore all instances
+    span.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      const issueId = parseInt(span.dataset.issueId);
+      const issue = allIssues[issueId];
+      if (issue && confirm(`Ignore ALL instances of "${issue.text}"?`)) {
+        ignoreAllInstances(issue.text);
+      }
+    });
+  });
+}
+
+function ignoreAllInstances(word) {
+  const normalizedWord = word.toLowerCase();
+  const allSpans = [...document.querySelectorAll('.error-highlight')];
+
+  // Snapshot which spans to keep and their issue data BEFORE touching the DOM
+  const toKeep   = allSpans.filter(s => {
+    const issue = allIssues[parseInt(s.dataset.issueId)];
+    return !issue || issue.text.toLowerCase() !== normalizedWord;
+  });
+  const keptIssues = toKeep.map(s => allIssues[parseInt(s.dataset.issueId)]);
+
+  // Now remove every matching span (including off-screen ones)
+  allSpans.forEach(span => {
+    const issue = allIssues[parseInt(span.dataset.issueId)];
+    if (issue && issue.text.toLowerCase() === normalizedWord) {
+      span.replaceWith(document.createTextNode(span.textContent));
+    }
+  });
+
+  // Rebuild allIssues and renumber remaining spans cleanly
+  allIssues = keptIssues;
+  toKeep.forEach((span, idx) => { span.dataset.issueId = idx; });
+
+  displaySummary(allIssues);
+  document.getElementById('tooltip').classList.remove('visible');
+}
+
+function escapeHtml(text) {
+  const div = document.createElement('div');
+  div.textContent = text;
+  return div.innerHTML;
+}
+
+let currentTooltipIssueId = null;
+
+function showTooltip(e) {
+  const span = e.currentTarget;
+  const issueId = parseInt(span.dataset.issueId);
+  const issue = allIssues[issueId];
+  
+  if (!issue) return;
+  
+  // If already showing this tooltip, don't recalculate
+  if (currentTooltipIssueId === issueId) return;
+  
+  const tooltip = document.getElementById('tooltip');
+  
+  // Clear any pending hide timeout
+  if (hideTooltipTimeout) {
+    clearTimeout(hideTooltipTimeout);
+  }
+  
+  // Build tooltip content
+  let actionArea = '';
+  if (issue.category === 'repetition' && issue.synonyms && issue.synonyms.length > 0) {
+    // Synonym picker for repetition issues
+    const synButtons = issue.synonyms.slice(0, 6).map(s =>
+      `<button class="synonym-btn" onmousedown="applySynonym(${issueId}, '${s.replace(/'/g,"\\'")}'); event.stopPropagation();">${s}</button>`
+    ).join('');
+    actionArea = `
+      <div class="synonym-label">Replace with:</div>
+      <div class="synonym-grid">${synButtons}</div>
+      <div class="tooltip-actions" style="margin-top:0.5rem;">
+        <button class="tooltip-btn btn-ignore" onmousedown="ignoreIssue(${issueId}); event.stopPropagation();">Ignore Once</button>
+        <button class="tooltip-btn btn-ignore" onmousedown="ignoreAllInstances('${issue.text.replace(/'/g,"\\'")}'); event.stopPropagation();">Ignore All</button>
+      </div>`;
+  } else {
+    actionArea = `
+      <div class="tooltip-suggestion">💡 ${issue.suggestion}</div>
+      <div class="tooltip-actions">
+        <button class="tooltip-btn btn-fix" onmousedown="applyFix(${issueId}); event.stopPropagation();">Fix</button>
+        <button class="tooltip-btn btn-ignore" onmousedown="ignoreIssue(${issueId}); event.stopPropagation();">Ignore</button>
+      </div>`;
+  }
+
+  tooltip.innerHTML = `
+    <div class="tooltip-header">
+      <div class="tooltip-icon" style="background: ${categoryColors[issue.category]}"></div>
+      <div class="tooltip-category">${issue.category}</div>
+    </div>
+    <div class="tooltip-issue">${issue.message}</div>
+    ${actionArea}
+    <div style="margin-top:0.5rem; padding-top:0.5rem; border-top:1px solid var(--cream-darker); font-size:0.75rem; color:var(--navy-lighter); text-align:center;">
+      Right-click to ignore all instances
+    </div>
+  `;
+  
+  // Get position ONCE
+  const rect = span.getBoundingClientRect();
+  
+  // Calculate position - default is above
+  let left = rect.left;
+  let top = rect.top - 10;
+  let transformY = 'translateY(-100%)';
+  
+  // If too close to top, show below instead
+  if (rect.top < 220) {
+    top = rect.bottom + 10;
+    transformY = 'translateY(0)';
+  }
+  
+  // If too close to right edge, shift left
+  if (rect.left > window.innerWidth - 320) {
+    left = window.innerWidth - 310;
+  }
+  
+  // Set position ONCE and FAST
+  tooltip.style.position = 'fixed';
+  tooltip.style.zIndex = '10000';
+  tooltip.style.left = Math.max(10, left) + 'px';
+  tooltip.style.top = top + 'px';
+  tooltip.style.transform = transformY;
+  
+  // Show tooltip
+  tooltip.classList.add('visible');
+  currentTooltipIssueId = issueId;
+  span.dataset.tooltipActive = 'true';
+}
+
+let hideTooltipTimeout = null;
+
+function hideTooltip(e) {
+  const tooltip = document.getElementById('tooltip');
+  
+  // Clear any existing timeout
+  if (hideTooltipTimeout) {
+    clearTimeout(hideTooltipTimeout);
+  }
+  
+  // Don't hide immediately - wait to see if user moves to tooltip
+  hideTooltipTimeout = setTimeout(() => {
+    const isOverTooltip = tooltip.matches(':hover');
+    const activeHighlight = document.querySelector('[data-tooltip-active="true"]');
+    const isOverHighlight = activeHighlight && activeHighlight.matches(':hover');
+    
+    if (!isOverTooltip && !isOverHighlight) {
+      tooltip.classList.remove('visible');
+      currentTooltipIssueId = null;
+      // Clear active markers
+      document.querySelectorAll('[data-tooltip-active]').forEach(el => {
+        delete el.dataset.tooltipActive;
+      });
+    }
+  }, 300);
+}
+
+// Keep tooltip visible when hovering over it
+document.getElementById('tooltip').addEventListener('mouseenter', () => {
+  // Clear any pending hide timeout
+  if (hideTooltipTimeout) {
+    clearTimeout(hideTooltipTimeout);
+  }
+  document.getElementById('tooltip').classList.add('visible');
+});
+
+document.getElementById('tooltip').addEventListener('mouseleave', () => {
+  // Use the same delayed hiding
+  hideTooltipTimeout = setTimeout(() => {
+    const tooltip = document.getElementById('tooltip');
+    const isOverTooltip = tooltip.matches(':hover');
+    const isOverHighlight = document.querySelector('.error-highlight:hover');
+    
+    if (!isOverTooltip && !isOverHighlight) {
+      tooltip.classList.remove('visible');
+      document.querySelectorAll('[data-tooltip-active]').forEach(el => {
+        delete el.dataset.tooltipActive;
+      });
+    }
+  }, 500);
+});
+
+function applyFix(issueId) {
+  const issue = allIssues[issueId];
+  const span = document.querySelector(`[data-issue-id="${issueId}"]`);
+  
+  if (span && issue) {
+    span.textContent = issue.suggestion;
+    span.classList.remove('error-highlight', `error-${issue.category}`);
+    span.removeAttribute('data-issue-id');
+    
+    // Remove from issues list
+    allIssues.splice(issueId, 1);
+    
+    // Update data-issue-id for remaining issues
+    document.querySelectorAll('.error-highlight').forEach(s => {
+      const id = parseInt(s.dataset.issueId);
+      if (id > issueId) {
+        s.dataset.issueId = id - 1;
+      }
+    });
+    
+    displaySummary(allIssues);
+    hideTooltip();
+  }
+}
+
+function applySynonym(issueId, synonym) {
+  const issue = allIssues[issueId];
+  const span = document.querySelector(`[data-issue-id="${issueId}"]`);
+  if (!span || !issue) return;
+
+  // Preserve original capitalisation
+  const original = span.textContent;
+  let replacement = synonym;
+  if (original.length > 0 && original[0] === original[0].toUpperCase() &&
+      original[0] !== original[0].toLowerCase()) {
+    replacement = synonym.charAt(0).toUpperCase() + synonym.slice(1);
+  }
+
+  span.classList.remove('error-highlight', `error-${issue.category}`);
+  span.removeAttribute('data-issue-id');
+  span.textContent = replacement;
+
+  allIssues.splice(issueId, 1);
+  document.querySelectorAll('.error-highlight').forEach(s => {
+    const id = parseInt(s.dataset.issueId);
+    if (id > issueId) s.dataset.issueId = id - 1;
+  });
+
+  displaySummary(allIssues);
+  document.getElementById('tooltip').classList.remove('visible');
+  currentTooltipIssueId = null;
+}
+
+function ignoreIssue(issueId) {
+  const span = document.querySelector(`[data-issue-id="${issueId}"]`);
+  
+  if (span) {
+    const text = span.textContent;
+    span.replaceWith(text);
+    
+    // Remove from issues list
+    allIssues.splice(issueId, 1);
+    
+    // Update data-issue-id for remaining issues
+    document.querySelectorAll('.error-highlight').forEach(s => {
+      const id = parseInt(s.dataset.issueId);
+      if (id > issueId) {
+        s.dataset.issueId = id - 1;
+      }
+    });
+    
+    displaySummary(allIssues);
+    hideTooltip();
+  }
+}
+
+function displaySummary(issues) {
+  const counts = {
+    spelling: 0,
+    grammar: 0,
+    punctuation: 0,
+    style: 0,
+    repetition: 0,
+    consistency: 0
+  };
+  
+  issues.forEach(issue => {
+    counts[issue.category]++;
+  });
+  
+  const totalIssues = Object.values(counts).reduce((sum, val) => sum + val, 0);
+  
+  if (totalIssues === 0) {
+    document.getElementById('summary-panel').classList.remove('visible');
+    return;
+  }
+  
+  const summaryHtml = Object.entries(counts)
+    .filter(([cat, count]) => count > 0)
+    .map(([cat, count]) => `
+      <div class="summary-row">
+        <div class="summary-name">
+          <div class="summary-dot" style="background: ${categoryColors[cat]}"></div>
+          ${cat.charAt(0).toUpperCase() + cat.slice(1)}
+        </div>
+        <div class="summary-count">${count}</div>
+      </div>
+    `).join('');
+  
+  document.getElementById('summary-items').innerHTML = summaryHtml;
+  document.getElementById('summary-panel').classList.add('visible');
+}
+
+document.getElementById('fix-all-btn').addEventListener('click', () => {
+  if (confirm(`Accept all ${allIssues.length} suggestions?`)) {
+    allIssues.forEach((issue, idx) => {
+      const span = document.querySelector(`[data-issue-id="${idx}"]`);
+      if (span) {
+        span.textContent = issue.suggestion;
+        span.classList.remove('error-highlight', `error-${issue.category}`);
+        span.removeAttribute('data-issue-id');
+      }
+    });
+    
+    allIssues = [];
+    displaySummary(allIssues);
+    updateStats();
+  }
+});
+
+// Export Functions
+function exportDocument(format) {
+  const text = editor.textContent.trim();
+  
+  if (!text) {
+    alert('No content to export.');
+    return;
+  }
+  
+  const title = document.getElementById('title').value || 'manuscript';
+  const author = document.getElementById('author').value || '';
+  const filename = title.replace(/[^a-z0-9]/gi, '_').toLowerCase();
+  
+  if (format === 'txt') {
+    downloadFile(filename + '.txt', text, 'text/plain');
+  } else if (format === 'rtf') {
+    exportRTF(title, author, text, filename);
+  } else if (format === 'epub') {
+    exportEPUB(title, author, text, filename);
+  } else if (format === 'docx') {
+    alert('📘 DOCX Export:\n\n1. Export as RTF\n2. Open in Microsoft Word or LibreOffice\n3. Save As → .docx\n\nAll formatting will be preserved!');
+  }
+}
+
+function downloadFile(name, content, type) {
+  const blob = new Blob([content], { type });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  a.click();
+  URL.revokeObjectURL(url);
+  
+  // Note: Files save to browser's default Downloads folder
+  // Users can change this in browser settings
+}
+
+function exportRTF(title, author, text, filename) {
+  const escape = s => (s || '').replace(/\\/g, '\\\\')
+    .replace(/\{/g, '\\{')
+    .replace(/\}/g, '\\}')
+    .replace(/[^\x00-\x7F]/g, c => `\\u${c.charCodeAt(0)}?`);
+  
+  let body = '';
+  text.split('\n').forEach(line => {
+    const trimmed = line.trim();
+    if (!trimmed) {
+      body += '\\par\n';
+    } else {
+      body += `\\pard\\sa200\\sl276\\slmult1\\qj ${escape(trimmed)}\\par\n`;
+    }
+  });
+  
+  const rtf = `{\\rtf1\\ansi\\deff0
+{\\fonttbl{\\f0\\froman\\fcharset0 Libre Baskerville;}{\\f1\\fswiss\\fcharset0 Source Sans 3;}}
+\\paperw12240\\paperh15840\\margl1800\\margr1800\\margt1440\\margb1440
+\\f0\\fs24
+{\\pard\\qc\\sb400\\sa200{\\b\\fs36 ${escape(title)}}\\par}
+${author ? `{\\pard\\qc\\sa200{\\i by ${escape(author)}}\\par}` : ''}
+\\pard\\sa200\\sl276\\slmult1\\qj
+${body}}`;
+  
+  downloadFile(filename + '.rtf', rtf, 'application/rtf');
+}
+
+function exportEPUB(title, author, text, filename) {
+  const escape = s => (s || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+  
+  const paragraphs = text.split('\n\n')
+    .filter(p => p.trim())
+    .map(p => `<p>${escape(p)}</p>`)
+    .join('\n');
+  
+  const xhtml = `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">
+<head>
+<meta charset="UTF-8"/>
+<title>${escape(title)}</title>
+<style>
+body { font-family: serif; line-height: 1.8; margin: 2em; }
+h1 { font-size: 2em; text-align: center; margin-bottom: 0.5em; }
+p { text-indent: 1.5em; margin: 0.5em 0; }
+h1 + p { text-indent: 0; }
+.author { text-align: center; font-style: italic; margin: 1em 0 2em; text-indent: 0; }
+</style>
+</head>
+<body>
+<h1>${escape(title)}</h1>
+${author ? `<p class="author">by ${escape(author)}</p>` : ''}
+${paragraphs}
+</body>
+</html>`;
+  
+  downloadFile(filename + '_content.xhtml', xhtml, 'application/xhtml+xml');
+  
+  setTimeout(() => {
+    alert('✅ XHTML file saved!\n\nTo convert to EPUB:\n\n1. Download FREE Calibre from calibre-ebook.com\n2. Open Calibre\n3. Click "Add Books" and select this XHTML file\n4. Click "Convert Books"\n5. Choose EPUB as output format\n6. Click OK\n\nYour EPUB will be ready in seconds!');
+  }, 300);
+}
+
+// Clear Button
+document.getElementById('clear-btn').addEventListener('click', () => {
+  if (confirm('Clear all content and highlights?')) {
+    editor.textContent = '';
+    document.getElementById('file-status').classList.remove('visible');
+    document.getElementById('summary-panel').classList.remove('visible');
+    allIssues = [];
+    manuscriptText = '';
+    originalText = '';
+    updateStats();
+  }
+});
+
+// Fix Text Issues Button
+document.getElementById('fix-text-btn').addEventListener('click', () => {
+  const text = editor.textContent;
+  if (!text) {
+    alert('No text to fix.');
+    return;
+  }
+  
+  const cleaned = cleanupText(text);
+  editor.textContent = cleaned;
+  manuscriptText = cleaned;
+  updateStats();
+  
+  alert('✓ Text cleaned!\n\nFixed:\n• Tripled apostrophes (couldn\'t\'t\'t → couldn\'t)\n• Tripled possessives (Grace\'s\'s\'s → Grace\'s)\n• Multiple spaces\n• Extra line breaks');
+});
+
+// Initialize
+updateStats();
+</script>
+
+</body>
+</html>
